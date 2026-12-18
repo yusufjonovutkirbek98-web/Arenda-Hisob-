@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="uz-Cyrl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>Аренда ҳисоб-китоби</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{font-family:system-ui,-apple-system,Arial,sans-serif;color:#172033;background:#f2f5fa}*{box-sizing:border-box}body{margin:0;padding:16px}.wrap{max-width:680px;margin:auto}h1{font-size:24px;margin:8px 0 16px}.card{background:#fff;border:1px solid #e5eaf2;border-radius:17px;padding:17px;margin:0 0 14px;box-shadow:0 5px 18px #1720330a}h2{font-size:18px;margin:0 0 12px}.muted{color:#697586;font-size:13px;line-height:1.5}label{display:block;color:#596579;font-size:13px;margin:8px 0 3px}input,select,button{width:100%;font:inherit;padding:13px;border:1px solid #d9e0eb;border-radius:11px;margin:5px 0 9px;background:#fff;color:#172033}button{background:#1769d2;color:#fff;border:0;font-weight:700;cursor:pointer}button.secondary{background:#edf3fc;color:#174a91}button:disabled{opacity:.55}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.total{font-size:29px;font-weight:800;color:#137044;overflow-wrap:anywhere}.item{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 0;border-bottom:1px solid #edf0f5}.item>span:first-child,.item>div:first-child{min-width:0;overflow-wrap:anywhere}.item-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.item-actions button{min-height:38px}.item:last-child{border:0}.item-actions{display:flex;align-items:center;gap:8px}.item-actions button{width:auto;margin:0;padding:7px 10px;font-size:12px}.danger{background:#fff0ef;color:#a12820;border:1px solid #f3c8c4}.pill{background:#eef4ff;color:#174a96;padding:5px 9px;border-radius:20px;font-size:12px;white-space:nowrap}.hidden{display:none!important}.msg{padding:10px 12px;border-radius:10px;margin-top:8px;font-size:13px;background:#eef4ff;color:#174a96;overflow-wrap:anywhere}.msg.error{background:#fff0ef;color:#a12820}.msg.ok{background:#eaf8ef;color:#17633b}.top{display:flex;align-items:center;justify-content:space-between;gap:10px}.top button{width:auto;padding:9px 13px;margin:0}.empty{color:#7a8494;font-size:14px;padding:10px 0}.foot{font-size:12px;color:#7a8494;text-align:center;padding:10px}
+</style>
+</head>
+<body><main class="wrap">
+<h1>🔧 Аренда ҳисоб-китоби</h1>
+<section class="card" id="loginBox">
+<h2>Кириш</h2><p class="muted">Иккала телефонда ҳам бир хил email ва парольдан фойдаланинг.</p>
+<label>Email (логин)</label><input id="email" type="email" autocomplete="username" placeholder="email@example.com">
+<label>Пароль</label><input id="password" type="password" autocomplete="current-password" placeholder="Пароль">
+<button id="loginBtn">Кириш</button><button class="secondary" id="signupBtn">Биринчи аккаунтни яратиш</button>
+<div id="loginMsg" class="msg hidden" role="status"></div>
+</section>
+<section id="app" class="hidden">
+<div class="card"><div class="top"><div><div class="muted">Танланган ой</div><input id="month" type="month"></div><button class="secondary" id="refreshBtn">Янгилаш</button></div><div class="muted">Ойлик жами</div><div class="total" id="monthTotal">0 сўм</div></div>
+<div class="card"><h2>Асбоб қўшиш</h2><input id="toolName" maxlength="100" placeholder="Масалан: Перфоратор"><button id="addToolBtn">Асбобни қўшиш</button><div id="toolsList"></div></div>
+<div class="card"><h2>Пул киритиш</h2><label>Асбоб</label><select id="toolSelect"><option value="">Аввал асбоб қўшинг</option></select><label>Пул миқдори (сўм)</label><input id="amount" type="number" min="1" step="1" inputmode="numeric" placeholder="Масалан: 50000"><label>Сана</label><input id="entryDate" type="date"><button id="addEntryBtn">Ҳисобга қўшиш</button><div id="entryMsg" class="msg hidden"></div></div>
+<div class="card"><h2>Ойлик киримлар</h2><div id="entries"><div class="empty">Ҳозирча маълумот йўқ.</div></div></div>
+<button class="secondary" id="logoutBtn">Чиқиш</button>
+</section>
+<div class="foot">Маълумотлар интернет орқали умумий базада сақланади.</div>
+</main>
+<script>
+const SUPABASE_URL='https://yhofczjvibqnchbictdh.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_SfepuRgAMoR-RU8a-0Hpsg_Otp1mxIJ';
+const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const $=id=>document.getElementById(id);let tools=[],entries=[],channel=null,loading=false;
+const money=n=>new Intl.NumberFormat('uz-UZ',{maximumFractionDigits:0}).format(Number(n)||0)+' сўм';
+const now=new Date();$('month').value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');$('entryDate').value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+function showMsg(id,text,type=''){const el=$(id);el.textContent=text;el.className='msg'+(type?' '+type:'');el.classList.remove('hidden')}
+function hideMsg(id){$(id).classList.add('hidden')}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function friendly(e){const s=e?.message||String(e);if(s.includes('Invalid login credentials'))return 'Email ёки пароль нотўғри.';if(s.includes('Email not confirmed'))return 'Email тасдиқланмаган. Почтангизга келган хатни текширинг.';if(s.includes('User already registered'))return 'Бу email билан аккаунт аллақачон яратилган. Кириш тугмасини босинг.';return s}
+async function login(){hideMsg('loginMsg');const email=$('email').value.trim(),password=$('password').value;if(!email||!password)return showMsg('loginMsg','Email ва парольни киритинг.','error');$('loginBtn').disabled=true;const {error}=await client.auth.signInWithPassword({email,password});$('loginBtn').disabled=false;if(error)return showMsg('loginMsg',friendly(error),'error');await showApp()}
+async function signup(){hideMsg('loginMsg');const email=$('email').value.trim(),password=$('password').value;if(!email||password.length<8)return showMsg('loginMsg','Email киритинг ва камида 8 белгили пароль танланг.','error');$('signupBtn').disabled=true;const {data,error}=await client.auth.signUp({email,password});$('signupBtn').disabled=false;if(error)return showMsg('loginMsg',friendly(error),'error');if(data.session){showMsg('loginMsg','Аккаунт яратилди.','ok');await showApp()}else showMsg('loginMsg','Аккаунт яратилди. Email’ингизга тасдиқлаш хати юборилди. Хатдаги ҳаволани босинг, кейин шу email ва пароль билан киринг.','ok')}
+async function showApp(){$('loginBox').classList.add('hidden');$('app').classList.remove('hidden');await loadAll();if(channel)await client.removeChannel(channel);channel=client.channel('arenda-shared').on('postgres_changes',{event:'*',schema:'public',table:'tools'},()=>loadAll()).on('postgres_changes',{event:'*',schema:'public',table:'entries'},()=>loadAll()).subscribe();}
+async function loadAll(){if(loading)return;loading=true;const [t,e]=await Promise.all([client.from('tools').select('id,name,created_at').order('created_at'),client.from('entries').select('id,tool_id,amount,entry_date,created_at,tools(name)').order('entry_date',{ascending:false}).order('created_at',{ascending:false})]);loading=false;if(t.error||e.error){alert('Маълумотни олишда хато: '+friendly(t.error||e.error));return}tools=t.data||[];entries=e.data||[];render()}
+function render(){$('toolsList').innerHTML=tools.length?tools.map(x=>`<div class="item"><span>${esc(x.name)}</span><div class="item-actions"><span class="pill">Асбоб</span><button class="danger" type="button" data-delete-tool="${x.id}">Ўчириш</button></div></div>`).join(''):'<div class="empty">Ҳали асбоб қўшилмаган.</div>';document.querySelectorAll('[data-delete-tool]').forEach(btn=>btn.onclick=()=>deleteTool(btn.dataset.deleteTool));$('toolSelect').innerHTML='<option value="">Асбобни танланг</option>'+tools.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');const m=$('month').value;const list=entries.filter(x=>String(x.entry_date).slice(0,7)===m);$('monthTotal').textContent=money(list.reduce((s,x)=>s+Number(x.amount),0));$('entries').innerHTML=list.length?list.map(x=>`<div class="item"><div><b>${esc(x.tools?.name||'Асбоб')}</b><div class="muted">${esc(x.entry_date)}</div></div><b>${money(x.amount)}</b></div>`).join(''):'<div class="empty">Бу ойда ҳали кирим йўқ.</div>'}
+async function deleteTool(id){
+ const tool=tools.find(x=>String(x.id)===String(id));
+ if(!tool)return;
+ const ok=confirm(`«${tool.name}» асбобини ўчирасизми?\n\nУшбу асбобга боғланган барча пул киримлари ҳам ўчирилади. Бу амални қайтариб бўлмайди.`);
+ if(!ok)return;
+ const btn=document.querySelector(`[data-delete-tool="${CSS.escape(String(id))}"]`);
+ if(btn)btn.disabled=true;
+ const {error:entriesError}=await client.from('entries').delete().eq('tool_id',id);
+ if(entriesError){if(btn)btn.disabled=false;return alert('Асбобга боғланган киримларни ўчириб бўлмади: '+friendly(entriesError))}
+ const {error:toolError}=await client.from('tools').delete().eq('id',id);
+ if(toolError){if(btn)btn.disabled=false;await loadAll();return alert('Асбобни ўчириб бўлмади: '+friendly(toolError))}
+ await loadAll();
+}
+$('loginBtn').onclick=login;$('signupBtn').onclick=signup;$('addToolBtn').onclick=async()=>{const name=$('toolName').value.trim();if(!name)return alert('Асбоб номини киритинг.');$('addToolBtn').disabled=true;const {error}=await client.from('tools').insert({name});$('addToolBtn').disabled=false;if(error)return alert('Асбобни қўшиб бўлмади: '+friendly(error));$('toolName').value='';await loadAll()};
+$('addEntryBtn').onclick=async()=>{const tool_id=$('toolSelect').value,amount=Number($('amount').value),entry_date=$('entryDate').value;if(!tool_id||!Number.isFinite(amount)||amount<=0||!entry_date)return showMsg('entryMsg','Асбоб, тўғри пул миқдори ва санани киритинг.','error');$('addEntryBtn').disabled=true;const {error}=await client.from('entries').insert({tool_id,amount,entry_date});$('addEntryBtn').disabled=false;if(error)return showMsg('entryMsg','Ҳисобга қўшиб бўлмади: '+friendly(error),'error');$('amount').value='';showMsg('entryMsg','Пул муваффақиятли қўшилди.','ok');await loadAll()};
+$('month').onchange=render;$('refreshBtn').onclick=loadAll;$('logoutBtn').onclick=async()=>{if(channel)await client.removeChannel(channel);await client.auth.signOut();$('app').classList.add('hidden');$('loginBox').classList.remove('hidden')};
+client.auth.getSession().then(({data})=>{if(data.session)showApp()});
+</script></body></html>
